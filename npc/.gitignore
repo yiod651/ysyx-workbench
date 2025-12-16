@@ -7,6 +7,8 @@
 !*.v
 !*.cc
 !*.cpp
+!*.md
+!*.config
 !.gitignore
 !README.md
 build/
