@@ -18,6 +18,10 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 #include "sdb.h"
+#include <memory/paddr.h>
+
+word_t expr(char *e, bool *success);
+
 
 static int is_batch_mode = false;
 
@@ -46,6 +50,120 @@ static int cmd_c(char *args) {
   cpu_exec(-1);
   return 0;
 }
+static int cmd_si(char *args) {
+  int step = 1;
+
+  if (args != NULL) {
+    char *end = NULL;
+    long val = strtol(args, &end, 10);
+    if (end == args || val <= 0) {
+      printf("Usage: si [N]\n");
+      return 0;
+    }
+    step = (int)val;
+  }
+
+  cpu_exec(step);
+  return 0;
+}
+static int cmd_w(char *args) {
+  if (args == NULL) {
+    printf("Usage: w EXPR\n");
+    return 0;
+  }
+  wp_add(args);
+  return 0;
+}
+
+static int cmd_d(char *args) {
+  if (args == NULL) {
+    printf("Usage: d N\n");
+    return 0;
+  }
+  int no = atoi(args);
+  if (!wp_delete(no)) {
+    printf("No watchpoint number %d\n", no);
+  }
+  return 0;
+}
+
+
+static int cmd_info(char *args) {
+  if (args == NULL) {
+    printf("Usage: info r\n");
+    return 0;
+  }
+
+  char *subcmd = strtok(args, " ");
+
+  if (subcmd == NULL) {
+    printf("Usage: info r\n");
+    return 0;
+  }
+
+  if (strcmp(subcmd, "r") == 0) {
+    isa_reg_display();
+  } else if (strcmp(subcmd, "w") == 0) {
+  wp_display();
+} else {
+    printf("Unknown info command '%s'\n", subcmd);
+  }
+
+  return 0;
+}
+
+static int cmd_x(char *args) {
+  if (args == NULL) {
+    printf("Usage: x N EXPR\n");
+    return 0;
+  }
+
+  char *n_str = strtok(args, " ");
+  char *expr_str = strtok(NULL, "");
+
+  if (n_str == NULL || expr_str == NULL) {
+    printf("Usage: x N EXPR\n");
+    return 0;
+  }
+
+  int count = atoi(n_str);
+  if (count <= 0) {
+    printf("N must be a positive integer\n");
+    return 0;
+  }
+
+  bool success = false;
+  word_t start = expr(expr_str, &success);
+  if (!success) {
+    printf("Bad expression: %s\n", expr_str);
+    return 0;
+  }
+
+  for (int i = 0; i < count; i++) {
+    paddr_t addr = start + i * 4;
+    word_t data = paddr_read(addr, 4);
+    printf("0x%08x: 0x%08x\n", addr, data);
+  }
+
+  return 0;
+}
+
+static int cmd_p(char *args) {
+  if (args == NULL) {
+    printf("Usage: p EXPR\n");
+    return 0;
+  }
+
+  bool success = false;
+  word_t val = expr(args, &success);
+  if (!success) {
+    printf("Bad expression: %s\n", args);
+    return 0;
+  }
+
+  printf("0x%08x (%u)\n", val, val);
+  return 0;
+}
 
 
 static int cmd_q(char *args) {
@@ -60,8 +178,15 @@ static struct {
   int (*handler) (char *);
 } cmd_table [] = {
   { "help", "Display information about all supported commands", cmd_help },
+  { "si", "Step through N instructions (default 1)", cmd_si },
+  { "info", "Print program status (info r: registers)", cmd_info },
+  { "x", "Scan memory: x N EXPR", cmd_x },
+  { "p", "Evaluate expression: p EXPR", cmd_p },
   { "c", "Continue the execution of the program", cmd_c },
   { "q", "Exit NEMU", cmd_q },
+  { "w", "Set a watchpoint: w EXPR", cmd_w },
+  { "d", "Delete a watchpoint: d N", cmd_d },
+
 
   /* TODO: Add more commands */
 

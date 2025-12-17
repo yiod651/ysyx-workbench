@@ -79,8 +79,7 @@ reg key_active;
 reg break_pending;
 reg display_valid;
 
-wire [7:0] decoded_ascii;
-assign decoded_ascii = scancode_to_ascii(last_scan);
+wire [7:0] kb_ascii = scancode_to_ascii(kb_data);
 
 always @(posedge clk) begin
   if (rst) begin
@@ -103,13 +102,15 @@ always @(posedge clk) begin
         display_valid <= 1'b0;
       end else begin
         // make code
-        if (!key_active || kb_data != last_scan) begin
-          press_count <= press_count + 1'b1;
+        if (kb_ascii != 8'h00) begin
+          if (!key_active || kb_data != last_scan) begin
+            press_count <= press_count + 1'b1;
+          end
+          last_scan <= kb_data;
+          last_ascii <= kb_ascii;
+          key_active <= 1'b1;
+          display_valid <= 1'b1;
         end
-        last_scan <= kb_data;
-        last_ascii <= scancode_to_ascii(kb_data);
-        key_active <= 1'b1;
-        display_valid <= 1'b1;
       end
     end
   end
@@ -203,7 +204,7 @@ function [7:0] seg_byte;
   end
 endfunction
 
-wire [7:0] ascii_value = decoded_ascii;
+wire [7:0] ascii_value = last_ascii;
 
 assign segs[0] = seg_byte(display_valid, last_scan[3:0]);
 assign segs[1] = seg_byte(display_valid, last_scan[7:4]);

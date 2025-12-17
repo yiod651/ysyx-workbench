@@ -20,10 +20,19 @@
 - `exp7_top` 里的 `scancode_to_ascii` 覆盖了字母和数字的扫描码映射，其他键默认清零并熄灭 ASCII 位；按键释放由 `F0` + 通码识别。
 
 ## 运行方式
-确保设置好 `NVBOARD_HOME`，然后在 `nvboard/example` 目录下执行：
-
-```bash
-make TOPNAME=exp7_top NXDC_FILES=constr/exp7.nxdc run
-```
+1. **准备环境**：确保已执行项目根目录下的 `init.sh` 或已安装 `nvboard`，并把 `NVBOARD_HOME` 指向其安装路径。
+2. **进入示例目录**：
+   ```bash
+   cd nvboard/example
+   ```
+3. **一键编译并运行**：
+   ```bash
+   make TOPNAME=exp7_top NXDC_FILES=constr/exp7.nxdc run
+   ```
+   首次执行会自动编译 verilator/NVBoard 仿真；后续修改只需重新运行该命令。
+4. **验证要点**：
+   - 在 NVBoard 窗口里，按 `BTN0` 可手动为 FSM 提供时钟；观察 `LEDR0`（输出 `z`）与 `LEDR4~7`（状态寄存器）。
+   - 插入 PS/2 键盘后，按键的通码和 ASCII 显示在 `seg0~3`，累计按键次数显示在 `seg4~5`；释放键后低四位会熄灭。
+   - 如果 `LEDR15` 亮起，说明键盘 FIFO 溢出，可按 `BTN0` 继续运行或重置 `SW0` 清空状态。
 
 键盘、开关和按键输入会在 NVBoard 窗口中实时可视化，方便对照讲义调试 FSM 与键盘显示逻辑。

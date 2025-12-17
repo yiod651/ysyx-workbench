@@ -24,8 +24,28 @@ const char *regs[] = {
 };
 
 void isa_reg_display() {
+  for (int i = 0; i < 32; i++) {
+    printf("%-4s = 0x%08x\n", regs[i], cpu.gpr[i]);
+  }
+  printf("pc  = 0x%08x\n", cpu.pc);
 }
 
+
 word_t isa_reg_str2val(const char *s, bool *success) {
+  if (s == NULL) { *success = false; return 0; }
+
+  for (int i = 0; i < 32; i++) {
+    if (strcmp(s, regs[i]) == 0) {
+      *success = true;
+      return cpu.gpr[i];
+    }
+  }
+
+  if (strcmp(s, "pc") == 0) {
+    *success = true;
+    return cpu.pc;
+  }
+
+  *success = false;
   return 0;
 }
