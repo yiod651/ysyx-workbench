@@ -1,22 +1,28 @@
-TOPNAME = top
+TOPNAME   = top
 VERILATOR = verilator
 BUILD_DIR = obj_dir
 
-VSRCS  = $(shell find vsrc -name "*.v" -o -name "*.sv")
-CSRCS  = $(shell find csrc -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+VSRCS = $(shell find vsrc -name "*.v" -o -name "*.sv")
+CSRCS = $(shell find csrc -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+
+IMG ?=
 
 all: sim
 
 sim:
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
-	verilator -Wall --trace --cc vsrc/top.v --top-module top \
-	  --exe csrc/main.cpp -Mdir obj_dir -o sim
-	make -C obj_dir -f Vtop.mk
-	./obj_dir/sim $(IMG)
+	$(VERILATOR) -Wall --trace --cc $(VSRCS) --top-module $(TOPNAME) \
+	  --exe $(CSRCS) -Mdir $(BUILD_DIR) -o sim
+	$(MAKE) -C $(BUILD_DIR) -f V$(TOPNAME).mk
+
+run: sim
+	./$(BUILD_DIR)/sim $(IMG)
 
 wave: sim
+	./$(BUILD_DIR)/sim $(IMG)
 	gtkwave wave.vcd
 
-.PHONY: sim wave
+.PHONY: all sim run wave
+
 include ../Makefile
 

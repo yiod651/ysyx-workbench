@@ -131,6 +131,24 @@ config WATCHPOINT
   default y
   help
     Enable watchpoint checking after each instruction.
+config MTRACE
+  bool "Enable memory tracer"
+  default n
+  
+config DTRACE
+  bool "Enable device trace (dtrace)"
+  default n
+  depends on DEVICE
+
+config MTRACE_START
+  depends on MTRACE
+  hex "Trace start address"
+  default 0x0
+
+config MTRACE_END
+  depends on MTRACE
+  hex "Trace end address"
+  default 0xffffffff
 
 
 config TRACE

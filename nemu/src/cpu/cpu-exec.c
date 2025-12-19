@@ -17,6 +17,9 @@
 #include <cpu/decode.h>
 #include <cpu/difftest.h>
 #include <locale.h>
+#include <string.h>
+
+
 #ifdef CONFIG_WATCHPOINT
 bool wp_check_trigger(void);
 #endif
@@ -35,7 +38,55 @@ static bool g_print_step = false;
 
 void device_update();
 
+/* ===================== IRINGBUF ===================== */
+#ifdef CONFIG_IRINGBUF
+#define IRINGBUF_LEN 16  // 最近保留多少条指令，可自行调整
+
+typedef struct {
+  vaddr_t pc;
+  uint32_t inst;
+  char log[128];  // 存一行反汇编文本
+} ITraceEnt;
+
+static ITraceEnt iringbuf[IRINGBUF_LEN];
+static int iringbuf_pos = 0;      // 下一个写入位置
+static bool iringbuf_full = false;
+
+static void iringbuf_record(Decode *s) {
+  ITraceEnt *e = &iringbuf[iringbuf_pos];
+  e->pc = s->pc;
+  e->inst = s->isa.inst;
+
+  // s->logbuf 在 exec_once() 中已由 snprintf + disassemble 填好
+  strncpy(e->log, s->logbuf, sizeof(e->log) - 1);
+  e->log[sizeof(e->log) - 1] = '\0';
+
+  iringbuf_pos = (iringbuf_pos + 1) % IRINGBUF_LEN;
+  if (iringbuf_pos == 0) iringbuf_full = true;
+}
+
+static void iringbuf_dump(vaddr_t badpc) {
+  int n = iringbuf_full ? IRINGBUF_LEN : iringbuf_pos;
+  int start = iringbuf_full ? iringbuf_pos : 0; // 最老的一条
+
+  puts("===== IRINGBUF (latest instructions) =====");
+  for (int i = 0; i < n; i++) {
+    int idx = (start + i) % IRINGBUF_LEN;
+    ITraceEnt *e = &iringbuf[idx];
+    const char *mark = (e->pc == badpc ? "--> " : "    ");
+    printf("%s%s\n", mark, e->log[0] ? e->log : "(empty)");
+  }
+  puts("==========================================");
+}
+#endif
+/* =================== IRINGBUF END =================== */
+
 static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {
+#ifdef CONFIG_IRINGBUF
+  // 每执行一条指令就记录到环形缓冲区
+  iringbuf_record(_this);
+#endif
+
 #ifdef CONFIG_ITRACE_COND
   if (ITRACE_COND) { log_write("%s\n", _this->logbuf); }
 #endif
@@ -49,7 +100,6 @@ static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {
   }
 #endif
 }
-
 
 static void exec_once(Decode *s, vaddr_t pc) {
   s->pc = pc;
@@ -84,7 +134,7 @@ static void exec_once(Decode *s, vaddr_t pc) {
 
 static void execute(uint64_t n) {
   Decode s;
-  for (;n > 0; n --) {
+  for (; n > 0; n --) {
     exec_once(&s, cpu.pc);
     g_nr_guest_inst ++;
     trace_and_difftest(&s, cpu.pc);
@@ -104,6 +154,10 @@ static void statistic() {
 
 void assert_fail_msg() {
   isa_reg_display();
+#ifdef CONFIG_IRINGBUF
+  // 断言失败时也把最近指令打印出来辅助定位
+  iringbuf_dump(cpu.pc);
+#endif
   statistic();
 }
 
@@ -133,7 +187,13 @@ void cpu_exec(uint64_t n) {
            (nemu_state.halt_ret == 0 ? ANSI_FMT("HIT GOOD TRAP", ANSI_FG_GREEN) :
             ANSI_FMT("HIT BAD TRAP", ANSI_FG_RED))),
           nemu_state.halt_pc);
+
+#ifdef CONFIG_IRINGBUF
+      // 程序结束或 abort 时，输出最近若干条指令（箭头指向出错/结束那条pc）
+      iringbuf_dump(nemu_state.halt_pc);
+#endif
       // fall through
     case NEMU_QUIT: statistic();
   }
 }
+

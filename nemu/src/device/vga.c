@@ -15,6 +15,7 @@
 
 #include <common.h>
 #include <device/map.h>
+void vga_update_screen(void);
 
 #define SCREEN_W (MUXDEF(CONFIG_VGA_SIZE_800x600, 800, 400))
 #define SCREEN_H (MUXDEF(CONFIG_VGA_SIZE_800x600, 600, 300))
@@ -70,19 +71,39 @@ static inline void update_screen() {
 }
 #endif
 #endif
+static void vgactl_io_handler(uint32_t offset, int len, bool is_write) {
+  // vgactl 有两个 32-bit 寄存器：
+  // offset 0 : width/height
+  // offset 4 : sync
+  if (is_write && offset == 4) {
+    vga_update_screen();
+  }
+}
 
 void vga_update_screen() {
-  // TODO: call `update_screen()` when the sync register is non-zero,
-  // then zero out the sync register
+#ifdef CONFIG_VGA_SHOW_SCREEN
+  // sync 寄存器是 vgactl_port_base[1]
+  if (vgactl_port_base[1] != 0) {
+    update_screen();
+    vgactl_port_base[1] = 0;  // 刷新后清零
+  }
+  #else
+  // 不显示窗口时也建议把 sync 清零，避免软件一直认为没完成
+  if (vgactl_port_base[1] != 0) {
+    vgactl_port_base[1] = 0;
+  }
+#endif
 }
 
 void init_vga() {
   vgactl_port_base = (uint32_t *)new_space(8);
   vgactl_port_base[0] = (screen_width() << 16) | screen_height();
+
 #ifdef CONFIG_HAS_PORT_IO
-  add_pio_map ("vgactl", CONFIG_VGA_CTL_PORT, vgactl_port_base, 8, NULL);
+  // ⭐ 原来 callback 是 NULL，这里要改成 vgactl_io_handler
+  add_pio_map ("vgactl", CONFIG_VGA_CTL_PORT, vgactl_port_base, 8, vgactl_io_handler);
 #else
-  add_mmio_map("vgactl", CONFIG_VGA_CTL_MMIO, vgactl_port_base, 8, NULL);
+  add_mmio_map("vgactl", CONFIG_VGA_CTL_MMIO, vgactl_port_base, 8, vgactl_io_handler);
 #endif
 
   vmem = new_space(screen_size());

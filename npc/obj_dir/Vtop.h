@@ -29,8 +29,16 @@ class Vtop VL_NOT_FINAL {
     // propagate new values into/out from the Verilated model.
     VL_IN8(&clk,0,0);
     VL_IN8(&rst,0,0);
-    VL_OUT(&pc,31,0);
     VL_IN(&inst,31,0);
+    VL_OUT(&pc,31,0);
+    VL_OUT(&mem_addr,31,0);
+    VL_OUT(&mem_wdata,31,0);
+    VL_OUT8(&mem_wmask,3,0);
+    VL_OUT8(&mem_we,0,0);
+    VL_OUT8(&mem_re,0,0);
+    VL_IN(&mem_rdata,31,0);
+    VL_OUT8(&trap_valid,0,0);
+    VL_OUT(&trap_code,31,0);
 
     // CELLS
     // Public to allow access to /* verilator public */ items.

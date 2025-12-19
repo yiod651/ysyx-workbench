@@ -14,6 +14,7 @@
 ***************************************************************************************/
 
 #include <device/map.h>
+#include <utils/dtrace.h>   // ⭐ 新增：dtrace
 
 #define PORT_IO_SPACE_MAX 65535
 
@@ -38,12 +39,23 @@ uint32_t pio_read(ioaddr_t addr, int len) {
   assert(addr + len - 1 < PORT_IO_SPACE_MAX);
   int mapid = find_mapid_by_addr(maps, nr_map, addr);
   assert(mapid != -1);
-  return map_read(addr, len, &maps[mapid]);
+
+  uint32_t data = map_read(addr, len, &maps[mapid]);
+
+  // ⭐ dtrace：记录端口读访问
+  dtrace_io((paddr_t)addr, len, false, (word_t)data, maps[mapid].name);
+
+  return data;
 }
 
 void pio_write(ioaddr_t addr, int len, uint32_t data) {
   assert(addr + len - 1 < PORT_IO_SPACE_MAX);
   int mapid = find_mapid_by_addr(maps, nr_map, addr);
   assert(mapid != -1);
+
+  // ⭐ dtrace：记录端口写访问（写前记录）
+  dtrace_io((paddr_t)addr, len, true, (word_t)data, maps[mapid].name);
+
   map_write(addr, len, data, &maps[mapid]);
 }
+

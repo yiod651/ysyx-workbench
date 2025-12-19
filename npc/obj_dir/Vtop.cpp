@@ -12,8 +12,16 @@ Vtop::Vtop(VerilatedContext* _vcontextp__, const char* _vcname__)
     : vlSymsp{new Vtop__Syms(_vcontextp__, _vcname__, this)}
     , clk{vlSymsp->TOP.clk}
     , rst{vlSymsp->TOP.rst}
-    , pc{vlSymsp->TOP.pc}
     , inst{vlSymsp->TOP.inst}
+    , pc{vlSymsp->TOP.pc}
+    , mem_addr{vlSymsp->TOP.mem_addr}
+    , mem_wdata{vlSymsp->TOP.mem_wdata}
+    , mem_wmask{vlSymsp->TOP.mem_wmask}
+    , mem_we{vlSymsp->TOP.mem_we}
+    , mem_re{vlSymsp->TOP.mem_re}
+    , mem_rdata{vlSymsp->TOP.mem_rdata}
+    , trap_valid{vlSymsp->TOP.trap_valid}
+    , trap_code{vlSymsp->TOP.trap_code}
     , rootp{&(vlSymsp->TOP)}
 {
 }

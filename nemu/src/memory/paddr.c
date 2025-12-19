@@ -50,15 +50,70 @@ void init_mem() {
   Log("physical memory area [" FMT_PADDR ", " FMT_PADDR "]", PMEM_LEFT, PMEM_RIGHT);
 }
 
+/* ===================== MTRACE ===================== */
+#ifdef CONFIG_MTRACE
+// 你可以后续在 Kconfig 里定义一个条件宏来控制输出范围
+#ifndef CONFIG_MTRACE_COND
+#define CONFIG_MTRACE_COND 1
+#endif
+
+static inline void mtrace_read_log(paddr_t addr, int len, word_t data) {
+  if (CONFIG_MTRACE_COND) {
+    // 统一写到 nemu-log.txt（Log/log_write 都行，这里用 log_write 更像 itrace）
+    log_write("[MTRACE] " FMT_WORD ": R addr=" FMT_PADDR " len=%d data=" FMT_WORD "\n",
+              cpu.pc, addr, len, data);
+  }
+}
+
+static inline void mtrace_write_log(paddr_t addr, int len, word_t data) {
+  if (CONFIG_MTRACE_COND) {
+    log_write("[MTRACE] " FMT_WORD ": W addr=" FMT_PADDR " len=%d data=" FMT_WORD "\n",
+              cpu.pc, addr, len, data);
+  }
+}
+#endif
+/* =================== MTRACE END =================== */
+
 word_t paddr_read(paddr_t addr, int len) {
-  if (likely(in_pmem(addr))) return pmem_read(addr, len);
-  IFDEF(CONFIG_DEVICE, return mmio_read(addr, len));
+  word_t ret = 0;
+
+  if (likely(in_pmem(addr))) {
+    ret = pmem_read(addr, len);
+#ifdef CONFIG_MTRACE
+    mtrace_read_log(addr, len, ret);
+#endif
+    return ret;
+  }
+
+#ifdef CONFIG_DEVICE
+  ret = mmio_read(addr, len);
+#ifdef CONFIG_MTRACE
+  mtrace_read_log(addr, len, ret);
+#endif
+  return ret;
+#endif
+
   out_of_bound(addr);
   return 0;
 }
 
 void paddr_write(paddr_t addr, int len, word_t data) {
-  if (likely(in_pmem(addr))) { pmem_write(addr, len, data); return; }
-  IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
+  if (likely(in_pmem(addr))) {
+#ifdef CONFIG_MTRACE
+    mtrace_write_log(addr, len, data);
+#endif
+    pmem_write(addr, len, data);
+    return;
+  }
+
+#ifdef CONFIG_DEVICE
+#ifdef CONFIG_MTRACE
+  mtrace_write_log(addr, len, data);
+#endif
+  mmio_write(addr, len, data);
+  return;
+#endif
+
   out_of_bound(addr);
 }
+

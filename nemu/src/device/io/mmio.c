@@ -15,6 +15,7 @@
 
 #include <device/map.h>
 #include <memory/paddr.h>
+#include <utils/dtrace.h>   // ⭐ 新增：dtrace
 
 #define NR_MAP 16
 
@@ -55,9 +56,21 @@ void add_mmio_map(const char *name, paddr_t addr, void *space, uint32_t len, io_
 
 /* bus interface */
 word_t mmio_read(paddr_t addr, int len) {
-  return map_read(addr, len, fetch_mmio_map(addr));
+  IOMap *map = fetch_mmio_map(addr);
+  word_t data = map_read(addr, len, map);
+
+  // ⭐ dtrace：记录设备读访问（用 map->name 增强可读性）
+  dtrace_io(addr, len, false, data, map ? map->name : NULL);
+
+  return data;
 }
 
 void mmio_write(paddr_t addr, int len, word_t data) {
-  map_write(addr, len, data, fetch_mmio_map(addr));
+  IOMap *map = fetch_mmio_map(addr);
+
+  // ⭐ dtrace：记录设备写访问（写前记录更直观）
+  dtrace_io(addr, len, true, data, map ? map->name : NULL);
+
+  map_write(addr, len, data, map);
 }
+
